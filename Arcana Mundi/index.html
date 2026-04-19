@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arcana Mundi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* ============= Manhwa System Notification ============= */
+    #system-notification {
+      display: none;
+      position: fixed;
+      left: 50%;
+      top: 42%;
+      transform: translate(-50%, -50%) scale(0.82);
+      min-width: 420px;
+      max-width: 640px;
+      background: linear-gradient(180deg, rgba(4, 12, 28, 0.96), rgba(8, 18, 40, 0.96));
+      border: 2px solid #4fc3f7;
+      box-shadow: 0 0 50px #4fc3f7, inset 0 0 24px rgba(79, 195, 247, 0.25);
+      font-family: 'Share Tech Mono', monospace;
+      color: #dff3ff;
+      padding: 22px 32px 18px;
+      z-index: 10000;
+      pointer-events: none;
+      opacity: 0;
+      letter-spacing: 0.06em;
+    }
+    #system-notification::before,
+    #system-notification::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: currentColor;
+      opacity: 0.4;
+    }
+    #system-notification::before { top: 46px; }
+    #system-notification::after  { bottom: 32px; }
+    .sysnotif-title {
+      font-size: 0.82rem;
+      text-align: center;
+      letter-spacing: 0.18em;
+      margin-bottom: 14px;
+      color: #4fc3f7;
+      text-shadow: 0 0 12px #4fc3f7;
+    }
+    .sysnotif-body {
+      font-size: 0.78rem;
+      line-height: 1.85;
+      padding: 8px 4px 12px;
+      min-height: 80px;
+    }
+    .sysnotif-line {
+      color: #dff3ff;
+      text-align: center;
+    }
+    .sysnotif-footer {
+      font-size: 0.58rem;
+      text-align: center;
+      letter-spacing: 0.2em;
+      opacity: 0.65;
+      margin-top: 4px;
+    }
+    /* Corner brackets for the manhwa system look */
+    .sysnotif-corner {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border: 2px solid currentColor;
+      color: inherit;
+    }
+    .sysnotif-corner.tl { top: -2px;    left: -2px;    border-right: 0; border-bottom: 0; }
+    .sysnotif-corner.tr { top: -2px;    right: -2px;   border-left: 0;  border-bottom: 0; }
+    .sysnotif-corner.bl { bottom: -2px; left: -2px;    border-right: 0; border-top: 0;    }
+    .sysnotif-corner.br { bottom: -2px; right: -2px;   border-left: 0;  border-top: 0;    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D Canvas -->
+  <canvas id="game-canvas"></canvas>
+  <div id="vignette"></div>
+
+  <!-- Crosshair -->
+  <div id="crosshair"><div class="dot"></div></div>
+
+  <!-- Pointer lock notice -->
+  <div id="pointer-lock-notice">
+    <h2>[ARCANA MUNDI]</h2>
+    <p>Click anywhere to enter the world</p>
+  </div>
+
+  <!-- ======================================================
+       Class Selection Overlay
+  ====================================================== -->
+  <div id="class-select-overlay">
+    <div id="class-select-inner">
+      <div id="class-select-title">[CHARACTER CREATION]</div>
+      <div id="class-select-subtitle">Name yourself, shape your appearance, choose your path.</div>
+
+      <!-- Name Input -->
+      <div id="char-name-row" style="margin-bottom:1rem;">
+        <label for="char-name-input" style="display:block;font-size:0.65rem;color:#1e90ff;letter-spacing:2px;margin-bottom:4px;">NAME</label>
+        <input id="char-name-input" type="text" maxlength="18" placeholder="Enter your name..."
+          style="background:rgba(10,16,32,0.9);border:1px solid #1e90ff;color:#e0e8ff;
+          font-family:'Share Tech Mono',monospace;font-size:0.82rem;padding:8px 14px;
+          text-align:center;letter-spacing:0.08em;width:260px;outline:none;" />
+      </div>
+
+      <!-- Creation Tabs -->
+      <div id="create-tabs">
+        <button class="create-tab active" data-tab="appearance">APPEARANCE</button>
+        <button class="create-tab"        data-tab="class">CLASS</button>
+        <button class="create-tab"        data-tab="stats">ATTRIBUTES</button>
+      </div>
+
+      <!-- ============ APPEARANCE TAB ============ -->
+      <div class="create-panel" id="panel-appearance">
+        <div id="appearance-layout">
+          <!-- Live avatar preview -->
+          <div id="avatar-preview-wrap">
+            <div id="avatar-preview-label">PREVIEW</div>
+            <canvas id="avatar-canvas" width="240" height="320"></canvas>
+            <div id="avatar-voice-line">Voice: <span id="avatar-voice-val">Standard</span></div>
+            <button id="btn-randomize-appearance" class="mini-btn">🎲 RANDOMIZE</button>
+          </div>
+          <!-- Editor sections -->
+          <div id="appearance-editor"></div>
+        </div>
+      </div>
+
+      <!-- ============ CLASS TAB ============ -->
+      <div class="create-panel" id="panel-class" style="display:none;">
+        <div id="class-cards-container"></div>
+      </div>
+
+      <!-- ============ STATS TAB ============ -->
+      <div class="create-panel" id="panel-stats" style="display:none;">
+        <!-- Difficulty Selection -->
+        <div id="difficulty-panel" style="margin:0 auto 1rem;max-width:520px;background:rgba(10,16,32,0.85);border:1px solid #1a2a4a;padding:12px 18px;">
+          <div style="font-size:0.68rem;color:#ffd700;letter-spacing:2px;margin-bottom:8px;">DIFFICULTY MODE</div>
+          <div style="display:flex;gap:8px;justify-content:center;">
+            <button class="difficulty-btn" data-diff="easy" style="padding:6px 14px;background:#4ade80;border:1px solid #22c55e;color:#001a00;font-weight:bold;border-radius:4px;cursor:pointer;font-size:0.75rem;">EASY (1.4× Dmg)</button>
+            <button class="difficulty-btn" data-diff="normal" style="padding:6px 14px;background:#4fc3f7;border:2px solid #2a9dd4;color:#001a33;font-weight:bold;border-radius:4px;cursor:pointer;font-size:0.75rem;opacity:0.7;">NORMAL</button>
+            <button class="difficulty-btn" data-diff="hard" style="padding:6px 14px;background:#ff6b6b;border:1px solid #ff5252;color:#ffcccc;font-weight:bold;border-radius:4px;cursor:pointer;font-size:0.75rem;">HARD (1.5× Taken)</button>
+          </div>
+        </div>
+
+        <!-- Starting Stat Allocation -->
+        <div id="starting-stats-panel" style="margin:0 auto 1rem;max-width:520px;background:rgba(10,16,32,0.85);border:1px solid #1a2a4a;padding:12px 18px;">
+          <div style="font-size:0.68rem;color:#ffd700;letter-spacing:2px;margin-bottom:8px;">STARTING ATTRIBUTES
+            <span style="color:#8899cc;">— <span id="starting-pts-remaining">6</span> POINTS LEFT</span>
+          </div>
+          <div id="starting-stats-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;"></div>
+        </div>
+      </div>
+
+      <button id="confirm-class-btn" disabled>CONFIRM PATH</button>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       HUD
+  ====================================================== -->
+  <div id="hud">
+    <div id="hud-name-row" style="font-size:0.68rem;color:#a0cfff;letter-spacing:0.1em;margin-bottom:2px;">
+      <span id="hud-name">—</span> <span id="hud-class" style="color:#ffd700;"></span>
+    </div>
+    <div id="level-display">LV <span id="level-val">1</span></div>
+    <div class="hud-row">
+      <span class="bar-label">HP</span>
+      <div class="bar-outer"><div id="hp-bar" class="bar-fill hp"></div></div>
+      <span id="hp-text" class="bar-text">100/100</span>
+    </div>
+    <div class="hud-row">
+      <span class="bar-label">MP</span>
+      <div class="bar-outer"><div id="mp-bar" class="bar-fill mp"></div></div>
+      <span id="mp-text" class="bar-text">100/100</span>
+    </div>
+    <div class="hud-row">
+      <span class="bar-label">XP</span>
+      <div class="bar-outer"><div id="xp-bar" class="bar-fill xp"></div></div>
+    </div>
+    <div id="weapon-display">Weapon: <span id="weapon-name">---</span></div>
+    <div id="time-display" style="font-size:0.58rem;color:#8899bb;margin-top:3px;letter-spacing:0.08em;"><span id="time-icon"></span> <span id="time-label">DAWN</span></div>
+  </div>
+
+  <!-- ======================================================
+       Skill Bar
+  ====================================================== -->
+  <div id="skill-bar">
+    <div class="skill-slot locked" id="skill-slot-0"><span class="skill-key">1</span><span class="skill-icon"></span><div class="skill-cd-overlay"></div></div>
+    <div class="skill-slot locked" id="skill-slot-1"><span class="skill-key">2</span><span class="skill-icon"></span><div class="skill-cd-overlay"></div></div>
+    <div class="skill-slot locked" id="skill-slot-2"><span class="skill-key">3</span><span class="skill-icon"></span><div class="skill-cd-overlay"></div></div>
+    <div class="skill-slot locked" id="skill-slot-3"><span class="skill-key">4</span><span class="skill-icon"></span><div class="skill-cd-overlay"></div></div>
+  </div>
+
+  <!-- ======================================================
+       System Log
+  ====================================================== -->
+  <div id="system-log"></div>
+
+  <!-- ======================================================
+       Targeting Hint
+  ====================================================== -->
+  <div id="targeting-hint">Click to confirm -- [ESC] Cancel</div>
+
+  <!-- ======================================================
+       Interact Prompt
+  ====================================================== -->
+  <div id="interact-prompt"></div>
+
+  <!-- ======================================================
+       Pause / Save Menu
+  ====================================================== -->
+  <div id="pause-panel" class="panel hidden" style="width:420px;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9500;">
+    <div class="panel-header">
+      <span class="panel-title">[ MENU ]</span>
+      <button class="panel-close" data-close="pause-panel">X</button>
+    </div>
+    <div class="panel-body">
+      <div id="pause-playtime" style="text-align:center;font-size:0.68rem;color:#8090c0;margin-bottom:10px;letter-spacing:0.1em;"></div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button class="panel-btn" id="pause-resume">▶ Resume</button>
+        <button class="panel-btn gold-btn" id="pause-save">💾 Save Game</button>
+        <button class="panel-btn" id="pause-load">📂 Load Game</button>
+        <button class="panel-btn" id="pause-prestige" style="margin-top:8px;color:#ffd700;display:none;">✨ Ascension</button>
+        <button class="panel-btn" id="pause-title" style="margin-top:8px;color:#ff8888;">⏏ Return to Title</button>
+      </div>
+      <hr class="panel-hr" />
+      <div style="font-size:0.56rem;color:#3a4a70;text-align:center;letter-spacing:0.1em;">
+        [Esc] Resume · [F5] Quick Save · [F9] Quick Load
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       Save / Load Slot Picker
+  ====================================================== -->
+  <div id="save-panel" class="panel hidden" style="width:540px;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9600;">
+    <div class="panel-header">
+      <span class="panel-title" id="save-panel-title">[ SAVE GAME ]</span>
+      <button class="panel-close" data-close="save-panel">X</button>
+    </div>
+    <div class="panel-body">
+      <div id="save-slot-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       Inventory Panel
+  ====================================================== -->
+  <div id="inventory-panel" class="panel hidden">
+    <div class="panel-header">
+      <span class="panel-title">[INVENTORY]</span>
+      <button class="panel-close" data-close="inventory-panel">X</button>
+    </div>
+    <div class="panel-body">
+      <div id="inventory-grid"></div>
+      <hr class="panel-hr" />
+      <div id="inventory-gold">Gold: <span id="gold-val">0</span></div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       Character Panel
+  ====================================================== -->
+  <div id="char-panel" class="panel hidden">
+    <div class="panel-header">
+      <span class="panel-title">[STATUS]</span>
+      <button class="panel-close" data-close="char-panel">X</button>
+    </div>
+    <div class="panel-body">
+      <div id="char-stats"></div>
+      <hr class="panel-hr" />
+      <div id="skill-unlock-status" style="font-size:0.62rem;color:#3a5080;margin-top:6px;"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       Loot Panel
+  ====================================================== -->
+  <div id="loot-panel" class="panel hidden">
+    <div class="panel-header">
+      <span class="panel-title">[LOOT]</span>
+      <button class="panel-close" data-close="loot-panel">X</button>
+    </div>
+    <div class="panel-body">
+      <div id="loot-items"></div>
+      <div class="loot-btns">
+        <button id="loot-take-all" class="panel-btn gold-btn">Take All</button>
+        <button id="loot-close" class="panel-btn" data-close="loot-panel">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       Alchemy Panel
+  ====================================================== -->
+  <div id="alchemy-panel" class="panel hidden">
+    <div class="panel-header">
+      <span class="panel-title">[ALCHEMY TABLE]</span>
+      <button class="panel-close" data-close="alchemy-panel">X</button>
+    </div>
+    <div class="panel-body">
+      <div id="alchemy-slots">
+        <div class="craft-slot" id="craft-slot-0"><div class="slot-label">Material 1</div><div class="slot-box">+</div></div>
+        <div class="craft-slot" id="craft-slot-1"><div class="slot-label">Material 2</div><div class="slot-box">+</div></div>
+        <div class="craft-slot" id="craft-slot-2"><div class="slot-label">Material 3</div><div class="slot-box">+</div></div>
+      </div>
+      <div id="craft-arrow">---&gt;</div>
+      <div id="craft-output-wrap">
+        <div class="slot-label">Result</div>
+        <div id="craft-output" class="slot-box">?</div>
+      </div>
+      <div class="craft-actions">
+        <button id="craft-btn" class="panel-btn" disabled>CRAFT</button>
+        <button class="panel-btn" data-close="alchemy-panel">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       Enchantment Panel
+  ====================================================== -->
+  <div id="enchant-panel" class="panel hidden">
+    <div class="panel-header">
+      <span class="panel-title">[ENCHANTMENT ALTAR]</span>
+      <button class="panel-close" data-close="enchant-panel">X</button>
+    </div>
+    <div class="panel-body">
+      <div id="enchant-slots">
+        <div class="enchant-slot" id="enchant-slot-base"><div class="slot-label">Base Item</div><div class="slot-box">+</div></div>
+        <div class="enchant-slot" id="enchant-slot-ench"><div class="slot-label">Enchantment</div><div class="slot-box">+</div></div>
+        <div class="enchant-slot" id="enchant-slot-cat"><div class="slot-label">Catalyst</div><div class="slot-box">+</div></div>
+      </div>
+      <div id="enchant-output-wrap">
+        <div class="slot-label">Preview</div>
+        <div id="enchant-output" class="slot-box">?</div>
+      </div>
+      <div id="enchant-rate">Success Rate: <span id="enchant-rate-val">--</span></div>
+      <div id="enchant-hints"></div>
+      <div class="craft-actions">
+        <button id="enchant-btn" class="panel-btn" disabled>ENCHANT</button>
+        <button class="panel-btn" data-close="enchant-panel">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       NPC Dialog Panel
+  ====================================================== -->
+  <div id="npc-panel" class="panel hidden">
+    <div class="panel-header">
+      <span class="panel-title" id="npc-panel-title">[NPC]</span>
+      <button class="panel-close" data-close="npc-panel">X</button>
+    </div>
+    <div class="panel-body">
+      <div id="npc-dialog-row">
+        <div id="npc-portrait"></div>
+        <div id="npc-dialog-text"></div>
+      </div>
+      <hr class="panel-hr" />
+      <div id="npc-options"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       Shop Panel
+  ====================================================== -->
+  <div id="shop-panel" class="panel hidden">
+    <div class="panel-header">
+      <span class="panel-title">[SHOP]</span>
+      <button class="panel-close" data-close="shop-panel">X</button>
+    </div>
+    <div class="panel-body">
+      <div id="shop-gold-display" style="font-size:0.68rem;color:#ffd700;margin-bottom:8px;">Gold: <span id="shop-gold-val">0</span></div>
+      <div id="shop-items"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       Quest Panel
+  ====================================================== -->
+  <div id="quest-panel" class="panel hidden">
+    <div class="panel-header">
+      <span class="panel-title">[QUESTS]</span>
+      <button class="panel-close" data-close="quest-panel">X</button>
+    </div>
+    <div class="panel-body" style="max-height:480px;overflow-y:auto;">
+      <div id="quest-list"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       Skills Panel
+  ====================================================== -->
+  <div id="skills-panel" class="panel hidden">
+    <div class="panel-header">
+      <span class="panel-title">[SKILLS &amp; SKILL TREE]</span>
+      <button class="panel-close" data-close="skills-panel">X</button>
+    </div>
+    <div class="panel-body" style="max-height:520px;overflow-y:auto;">
+      <div id="skill-tree-container"></div>
+      <hr class="panel-hr" />
+      <div id="skill-details-list"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       Item Select Modal
+  ====================================================== -->
+  <div id="item-select-modal" class="panel hidden">
+    <div class="panel-header">
+      <span class="panel-title">[SELECT ITEM]</span>
+      <button class="panel-close" data-close="item-select-modal">X</button>
+    </div>
+    <div class="panel-body">
+      <div id="item-select-grid"></div>
+      <button id="item-select-cancel" class="panel-btn" data-close="item-select-modal">Cancel</button>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       Prestige/Ascension Panel
+  ====================================================== -->
+  <div id="prestige-panel" class="panel hidden" style="width:540px;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9600;">
+    <div class="panel-inner">
+      <span class="panel-title" id="prestige-panel-title">[ ASCENSION ]</span>
+      <div id="prestige-content" style="max-height:380px;overflow-y:auto;margin:12px 0;">
+        <div id="prestige-info" style="margin:10px 0;color:#dff3ff;">
+          <p>You have reached level 100. Ascend to gain bonuses and unlock exclusive cosmetics!</p>
+          <div style="margin:10px 0;padding:10px;background:rgba(79,195,247,0.1);border:1px solid #4fc3f7;border-radius:4px;">
+            <div id="prestige-stats" style="font-size:0.85rem;line-height:1.6;">
+              <div>Prestige Tier: <span id="prestige-tier" style="color:#ffd700;">Novice</span></div>
+              <div>Damage Multiplier: <span id="prestige-dmg" style="color:#ff6b6b;">1.0×</span></div>
+            </div>
+          </div>
+          <button id="ascend-btn" class="panel-btn gold-btn" style="margin-top:10px;width:100%;">ASCEND NOW</button>
+        </div>
+        <div id="prestige-shop" style="margin-top:20px;"></div>
+      </div>
+      <button id="prestige-close" class="panel-btn" data-close="prestige-panel">Close</button>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       System Notification (manhwa-style)
+  ====================================================== -->
+  <div id="system-notification">
+    <span class="sysnotif-corner tl"></span>
+    <span class="sysnotif-corner tr"></span>
+    <span class="sysnotif-corner bl"></span>
+    <span class="sysnotif-corner br"></span>
+    <div class="sysnotif-title">[ SYSTEM NOTIFICATION ]</div>
+    <div class="sysnotif-body"></div>
+    <div class="sysnotif-footer">— auto-dismiss —</div>
+  </div>
+
+  <!-- ======================================================
+       Overlays
+  ====================================================== -->
+  <div id="skill-flash"></div>
+  <div id="screen-flash"></div>
+  <canvas id="crack-canvas"></canvas>
+  <div id="item-tooltip" class="hidden"></div>
+
+  <!-- ======================================================
+       Developer Mode Panel
+  ====================================================== -->
+  <div id="dev-panel" style="display:none;position:fixed;top:8px;left:50%;transform:translateX(-50%);
+    background:rgba(255,60,0,0.85);color:#fff;font-family:'Share Tech Mono',monospace;font-size:0.68rem;
+    padding:4px 18px;border:1px solid #ff6600;border-radius:4px;letter-spacing:0.1em;z-index:9999;
+    pointer-events:none;text-align:center;">
+    ⚠ DEV MODE — [Ctrl+Shift+Q] to toggle | God Mode | All Skills | ∞ MP
+  </div>
+
+  <!-- Minimap -->
+  <canvas id="minimap" width="160" height="160"></canvas>
+
+  <!-- Status Effects Display -->
+  <div id="status-effects"></div>
+
+  <!-- Stat Points Badge -->
+  <div id="stat-points-badge" style="display:none;position:fixed;bottom:72px;left:12px;
+    background:rgba(255,215,0,0.9);color:#1a0a00;font-family:'Share Tech Mono',monospace;
+    font-size:0.62rem;padding:3px 8px;border-radius:3px;cursor:pointer;z-index:800;"
+    onclick="document.getElementById('char-panel').classList.remove('hidden');
+             document.getElementById('char-panel').classList.add('visible');
+             UI.refreshCharPanel();">
+    ★ <span id="stat-points-val">0</span> STAT POINTS
+  </div>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Postprocessing for bloom/glow effects -->
+  <script src="https://cdn.jsdelivr.net/npm/three@r128/examples/js/postprocessing/EffectComposer.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@r128/examples/js/postprocessing/RenderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@r128/examples/js/postprocessing/UnrealBloomPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@r128/examples/js/postprocessing/ShaderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@r128/examples/js/shaders/CopyShader.js"></script>
+
+  <!-- Game scripts -->
+  <script src="js/sfx.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/monsters.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/inventory.js"></script>
+  <script src="js/crafting.js"></script>
+  <script src="js/quests.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/story.js"></script>
+  <script src="js/dungeon.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/prestige.js"></script>
+  <script src="js/endlessDungeon.js"></script>
+  <script src="js/worldBosses.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
